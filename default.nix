@@ -111,7 +111,7 @@ in
   };
 
   config = {
-    system.activationScripts.ports.text = ''
+    system.activationScripts.darwinNetworkingPorts.text = ''
       # Ports settings
       echo >&2 "setting up ports..."
       ${openDarwinPorts { isEnabled = cfg.enable;
