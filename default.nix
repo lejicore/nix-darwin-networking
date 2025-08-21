@@ -5,9 +5,10 @@ with lib;
 let
   cfg = config.darwin-networking.firewall;
 
-  openDarwinPorts = { isEnabled, tcpPorts, tcpRanges }:
+  openDarwinPorts = { isEnabled, tcpPorts, tcpRanges, udpPorts, udpRanges }:
     let
       file = "./pf.conf";
+      #file = "${toString ./.}/pf.conf";   # anchor to repo dir (no CWD surprises)
       sed = "${pkgs.gnused}/bin/sed";
       toBashArray = xs:
         "(" + (lib.concatStringsSep " " (map (x: "\"${x}\"") xs)) + ")";
@@ -19,6 +20,8 @@ let
      ${if isEnabled then ''
       tcpPorts=${toBashArray tcpPorts}
       tcpRanges=${toBashArray tcpRanges}
+      tcpPorts=${toBashArray udpPorts}
+      tcpRanges=${toBashArray udpRanges}
 
       for tcpRange in "''${tcpRanges[@]}"; do
         printf '%s\n' "pass in proto tcp from any to any port "''${tcpRange}" # managed by nix-darwin ce493b17c" >> ${file}
@@ -26,6 +29,14 @@ let
 
       for tcpPort in "''${tcpPorts[@]}"; do
         printf '%s\n' "pass in proto tcp from any to any port "''${tcpPort}" # managed by nix-darwin ce493b17c" >> ${file}
+      done
+
+      for udpRange in "''${udpRanges[@]}"; do
+        printf '%s\n' "pass in proto udp from any to any port "''${udpRange}" # managed by nix-darwin ce493b17c" >> ${file}
+      done
+
+      for udpPort in "''${udpPorts[@]}"; do
+        printf '%s\n' "pass in proto udp from any to any port "''${udpPort}" # managed by nix-darwin ce493b17c" >> ${file}
       done
     '' else '' : ''}
    cat ${file}
@@ -82,7 +93,12 @@ in
     system.activationScripts.ports.text = ''
       # Ports settings
       echo >&2 "setting up ports..."
-      ${openDarwinPorts { isEnabled = cfg.enable; tcpPorts = cfg.allowedTCPPorts; tcpRanges = cfg.allowedTCPPortsRanges; }}
+      ${openDarwinPorts { isEnabled = cfg.enable;
+                          tcpPorts = cfg.allowedTCPPorts;
+                          tcpRanges = cfg.allowedTCPPortsRanges;
+                          udpPorts = cfg.allowedUDPPorts;
+                          udpRanges = cfg.allowedUDPPortsRanged;
+                        }}
 
     '';
   };
