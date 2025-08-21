@@ -45,7 +45,7 @@
 
     scriptText = system: enable:
       lib.getAttrFromPath
-        [ "system" "activationScripts" "ports" "text" ]
+        [ "system" "activationScripts" "50-darwinNetworkingPorts" "text" ]
         (mkEval system enable).config;
 
   in {

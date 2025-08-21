@@ -18,6 +18,10 @@ let
     in ''
 
      set -euo pipefail
+
+     # Ensure the file exists so sed -i won't abort the whole script
+     : > "${file}"
+
 	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" ${file}
 
      ${if isEnabled then ''
@@ -111,7 +115,7 @@ in
   };
 
   config = {
-    system.activationScripts."50-darwinNetworkingPorts" = ''
+    system.activationScripts."50-darwinNetworkingPorts".text = ''
         # Ports settings
         echo "darwinNetworkingPorts: starting $(date)" >> /var/tmp/darwinNetworkingPorts.ran
         ${openDarwinPorts { isEnabled = cfg.enable;
