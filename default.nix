@@ -55,6 +55,12 @@ in
         '';
       };
 
+    targetFile = mkOption {
+        type = types.str;         # could be types.path; str is flexible for tests
+        default = "/etc/pf.conf"; # good default for nix-darwin
+        description = "pf.conf file to mutate.";
+      };
+
       allowedTCPPorts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [];
