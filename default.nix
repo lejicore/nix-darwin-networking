@@ -42,6 +42,12 @@ let
         printf '%s\n' "pass in proto udp from any to any port "''${udpPort}" # managed by nix-darwin ce493b17c" >> ${file}
       done
     '' else '' : ''}
+
+    ${lib.optionalString cfg.reloadAfter ''
+    # reload pf rules after mutation (enable if necessary)
+    /sbin/pfctl -f ${file} || /usr/sbin/pfctl -f ${file} || true
+    ''}
+
    cat ${file}
   '';
 in
