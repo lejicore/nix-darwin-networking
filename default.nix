@@ -111,20 +111,17 @@ in
   };
 
   config = {
-    system.activationScripts.darwinNetworkingPorts= {
-     # run after /etc is ready, before services
-     deps = [ "etc" ];
-        text = ''
+    system.activationScripts."50-darwinNetworkingPorts" = ''
         # Ports settings
-        echo >&2 "setting up ports..."
+        echo "darwinNetworkingPorts: starting $(date)" >> /var/tmp/darwinNetworkingPorts.ran
         ${openDarwinPorts { isEnabled = cfg.enable;
                             tcpPorts = cfg.allowedTCPPorts;
                             tcpRanges = cfg.allowedTCPPortsRanges;
                             udpPorts = cfg.allowedUDPPorts;
                             udpRanges = cfg.allowedUDPPortsRanged;
                             }}
+        echo "darwinNetworkingPorts: done    $(date)" >> /var/tmp/darwinNetworkingPorts.ran
 
         '';
-    };
   };
 }
