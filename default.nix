@@ -20,7 +20,9 @@ let
      set -euo pipefail
 
      # Ensure the file exists so sed -i won't abort the whole script
-     : > "${file}"
+     if [ ! -f "${file}" ]; then
+        : > "${file}"
+     fi
 
 	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" ${file}
 
