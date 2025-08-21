@@ -61,6 +61,12 @@ in
         description = "pf.conf file to mutate.";
       };
 
+    reloadAfter = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Reload pf rules after editing targetFile.";
+      };
+
       allowedTCPPorts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [];
