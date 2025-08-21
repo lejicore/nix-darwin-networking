@@ -17,7 +17,7 @@ let
         "(" + (lib.concatStringsSep " " (map (x: "\"${x}\"") xs)) + ")";
     in ''
 
-     set -euo pipefail
+     #set -euo pipefail
 
      # Ensure the file exists so sed -i won't abort the whole script
      if [ ! -f "${file}" ]; then
@@ -72,7 +72,7 @@ in
 
     targetFile = mkOption {
         type = types.str;         # could be types.path; str is flexible for tests
-        default = "/etc/pf.conf"; # good default for nix-darwin
+        default = "/Users/Nebj/test/darwin-networking/pf.conf"; # good default for nix-darwin
         description = "pf.conf file to mutate.";
       };
 
@@ -117,17 +117,22 @@ in
   };
 
   config = {
-    system.activationScripts."50-darwinNetworkingPorts".text = ''
-        # Ports settings
-        echo "darwinNetworkingPorts: starting $(date)" >> /var/tmp/darwinNetworkingPorts.ran
-        ${openDarwinPorts { isEnabled = cfg.enable;
-                            tcpPorts = cfg.allowedTCPPorts;
-                            tcpRanges = cfg.allowedTCPPortsRanges;
-                            udpPorts = cfg.allowedUDPPorts;
-                            udpRanges = cfg.allowedUDPPortsRanged;
-                            }}
-        echo "darwinNetworkingPorts: done    $(date)" >> /var/tmp/darwinNetworkingPorts.ran
-
-        '';
-  };
+  system.activationScripts."darwin-networking-firewall".text = ''
+    # Debug info (always runs)
+    echo "SCRIPT: darwinNetworkingPorts starting $(date)" >> /var/tmp/darwinNetworkingPorts.ran
+    echo "SCRIPT: enable=${toString cfg.enable}" >> /var/tmp/darwinNetworkingPorts.ran
+    echo "SCRIPT: targetFile=${cfg.targetFile}" >> /var/tmp/darwinNetworkingPorts.ran
+    
+    # The actual script (content depends on enable state)
+    ${openDarwinPorts { 
+      isEnabled = cfg.enable;  # This handles enable/disable logic internally
+      tcpPorts = cfg.allowedTCPPorts;
+      tcpRanges = cfg.allowedTCPPortsRanges;
+      udpPorts = cfg.allowedUDPPorts;
+      udpRanges = cfg.allowedUDPPortsRanged;
+    }}
+    
+    echo "SCRIPT: darwinNetworkingPorts done $(date)" >> /var/tmp/darwinNetworkingPorts.ran
+  '';
+};
 }

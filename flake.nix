@@ -31,7 +31,7 @@
           {
             darwin-networking.firewall = {
               inherit enable;
-	      targetFile = "./pf.conf";
+	      #targetFile = "./pf.conf";
 	      reloadAfter = false;
               allowedTCPPorts       = [ "22" "443" "3333" ];
               allowedTCPPortsRanges = [ "1000:1000" "2000:2000" "3000:3000" "4000:4000" ];
@@ -45,7 +45,7 @@
 
     scriptText = system: enable:
       lib.getAttrFromPath
-        [ "system" "activationScripts" "50-darwinNetworkingPorts" "text" ]
+        [ "system" "activationScripts" "darwin-networking-firewall" "text" ]
         (mkEval system enable).config;
 
   in {
@@ -82,7 +82,7 @@
     # inside outputs = { self, nixpkgs }: let ... in { ... }
     darwinModules = {
     # consumers can do: imports = [ inputs.<name>.darwinModules.firewall ];
-    firewall = import ./default.nix;
+    default = import ./default.nix;
     };
   };
 }
