@@ -20,8 +20,8 @@ let
      ${if isEnabled then ''
       tcpPorts=${toBashArray tcpPorts}
       tcpRanges=${toBashArray tcpRanges}
-      tcpPorts=${toBashArray udpPorts}
-      tcpRanges=${toBashArray udpRanges}
+      udpPorts=${toBashArray udpPorts}
+      udpRanges=${toBashArray udpRanges}
 
       for tcpRange in "''${tcpRanges[@]}"; do
         printf '%s\n' "pass in proto tcp from any to any port "''${tcpRange}" # managed by nix-darwin ce493b17c" >> ${file}
