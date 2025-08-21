@@ -78,5 +78,11 @@
     # ------------------ DEFAULTS ----------------------
     defaultPackage = lib.genAttrs systems (system: self.packages.${system}.default);
     defaultApp     = lib.genAttrs systems (system: self.apps.${system}.default);
+
+    # inside outputs = { self, nixpkgs }: let ... in { ... }
+    darwinModules = {
+    # consumers can do: imports = [ inputs.<name>.darwinModules.firewall ];
+    firewall = import ./default.nix;
+    };
   };
 }
