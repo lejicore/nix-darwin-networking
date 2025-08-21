@@ -27,19 +27,19 @@ let
       udpRanges=${toBashArray udpRanges}
 
       for tcpRange in "''${tcpRanges[@]}"; do
-        printf '%s\n' "pass in proto tcp from any to any port ''${tcpRange} # managed by nix-darwin ce493b17c" >> ${file}
+        printf '%s\n' "pass in proto tcp from any to any port ''${tcpRange} # managed by nix-darwin ce493b17c" >> "${file}"
       done
 
       for tcpPort in "''${tcpPorts[@]}"; do
-        printf '%s\n' "pass in proto tcp from any to any port ''${tcpPort} # managed by nix-darwin ce493b17c" >> ${file}
+        printf '%s\n' "pass in proto tcp from any to any port ''${tcpPort} # managed by nix-darwin ce493b17c" >> "${file}"
       done
 
       for udpRange in "''${udpRanges[@]}"; do
-        printf '%s\n' "pass in proto udp from any to any port ''${udpRange} # managed by nix-darwin ce493b17c" >> ${file}
+        printf '%s\n' "pass in proto udp from any to any port ''${udpRange} # managed by nix-darwin ce493b17c" >> "${file}"
       done
 
       for udpPort in "''${udpPorts[@]}"; do
-        printf '%s\n' "pass in proto udp from any to any port ''${udpPort} # managed by nix-darwin ce493b17c" >> ${file}
+        printf '%s\n' "pass in proto udp from any to any port ''${udpPort} # managed by nix-darwin ce493b17c" >> "${file}"
       done
     '' else '' : ''}
 
