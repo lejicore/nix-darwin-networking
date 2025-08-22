@@ -36,7 +36,7 @@
               allowedTCPPorts       = [ "22" "443" "3333" ];
               allowedTCPPortsRanges = [ "1000:1000" "2000:2000" "3000:3000" "4000:4000" ];
 	      allowedUDPPorts       = [ "53" ];
-	      allowedUDPPortsRanged = [ "5000:5000" ];
+	      allowedUDPPortsRanges = [ "5000:5000" ];
             };
           }
         ];

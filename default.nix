@@ -64,7 +64,7 @@ in
     darwin-networking.firewall = {
       enable = lib.mkOption {
         type = lib.types.bool;
-        default = false;
+        default = true;
         description = ''
           Enable or disable the firewall.
         '';
@@ -106,7 +106,7 @@ in
         '';
       };
 
-      allowedUDPPortsRanged = lib.mkOption {
+      allowedUDPPortsRanges = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [];
         description = ''
@@ -129,7 +129,7 @@ in
       tcpPorts = cfg.allowedTCPPorts;
       tcpRanges = cfg.allowedTCPPortsRanges;
       udpPorts = cfg.allowedUDPPorts;
-      udpRanges = cfg.allowedUDPPortsRanged;
+      udpRanges = cfg.allowedUDPPortsRanges;
     }}
     
     echo "SCRIPT: darwinNetworkingPorts done $(date)" >> /var/tmp/darwinNetworkingPorts.ran
