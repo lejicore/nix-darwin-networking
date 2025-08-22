@@ -45,7 +45,7 @@
 
     scriptText = system: enable:
       lib.getAttrFromPath
-        [ "system" "activationScripts" "darwin-networking-firewall" "text" ]
+        [ "system" "activationScripts" "networking" "text" ]
         (mkEval system enable).config;
 
   in {
