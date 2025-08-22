@@ -1,6 +1,6 @@
 # flake.nix
 {
-  description = "Standalone tester for darwin firewall module";
+  description = "Firewall manager for nix-darwin";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
