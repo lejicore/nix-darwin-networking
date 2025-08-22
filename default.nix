@@ -62,16 +62,14 @@ in
 
   options = {
     darwin-networking.firewall = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
+      enable = mkEnableOption "" // {
         description = ''
           Enable or disable the firewall.
         '';
       };
 
     targetFile = mkOption {
-        type = types.str;         # could be types.path; str is flexible for tests
+        type = types.path;         # could be types.path; str is flexible for tests
         default = "/Users/Nebj/test/darwin-networking/pf.conf"; # good default for nix-darwin
         description = "pf.conf file to mutate.";
       };
