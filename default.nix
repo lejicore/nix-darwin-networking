@@ -59,7 +59,9 @@ in
 
   options = {
     darwin-networking.firewall = {
-      enable = mkEnableOption "" // {
+      enable = mkOption {
+        type = types.bool;
+        default = false;
         description = ''
           Enable or disable the firewall.
         '';
@@ -73,7 +75,7 @@ in
 
     reloadAfter = mkOption {
         type = types.bool;
-        default = true;
+        default = false;
         description = "Reload pf rules after editing targetFile.";
       };
 
