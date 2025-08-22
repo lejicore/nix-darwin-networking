@@ -52,8 +52,6 @@ let
     # reload pf rules after mutation (enable if necessary)
     /sbin/pfctl -f ${file} || /usr/sbin/pfctl -f ${file} || true
     ''}
-
-   cat ${file}
   '';
 in
 
