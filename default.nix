@@ -114,13 +114,8 @@ in
   };
 
   config = {
-  system.activationScripts."darwin-networking-firewall".text = ''
-    # Debug info (always runs)
-    echo "SCRIPT: darwinNetworkingPorts starting $(date)" >> /var/tmp/darwinNetworkingPorts.ran
-    echo "SCRIPT: enable=${toString cfg.enable}" >> /var/tmp/darwinNetworkingPorts.ran
-    echo "SCRIPT: targetFile=${cfg.targetFile}" >> /var/tmp/darwinNetworkingPorts.ran
-    
-    # The actual script (content depends on enable state)
+  system.activationScripts.networking.text = ''
+    echo >&2 "setting up firewall..."
     ${openDarwinPorts { 
       isEnabled = cfg.enable;  # This handles enable/disable logic internally
       tcpPorts = cfg.allowedTCPPorts;
@@ -128,8 +123,6 @@ in
       udpPorts = cfg.allowedUDPPorts;
       udpRanges = cfg.allowedUDPPortsRanges;
     }}
-    
-    echo "SCRIPT: darwinNetworkingPorts done $(date)" >> /var/tmp/darwinNetworkingPorts.ran
   '';
 };
 }
