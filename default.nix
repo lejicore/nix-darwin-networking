@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 with lib;
 
@@ -7,52 +12,64 @@ let
 
   # thread target file from options; default /etc/pf.conf
 
-  openDarwinPorts = { isEnabled, tcpPorts, tcpRanges, udpPorts, udpRanges }:
+  openDarwinPorts =
+    {
+      isEnabled,
+      tcpPorts,
+      tcpRanges,
+      udpPorts,
+      udpRanges,
+    }:
     let
       file = cfg.targetFile;
       #file = "${toString ./.}/pf.conf";   # anchor to repo dir (no CWD surprises)
       sed = "${pkgs.gnused}/bin/sed";
-      toBashArray = xs:
-        "(" + (lib.concatStringsSep " " (map (x: "\"${x}\"") xs)) + ")";
-    in ''
+      toBashArray = xs: "(" + (lib.concatStringsSep " " (map (x: "\"${x}\"") xs)) + ")";
+    in
+    ''
 
-     #set -euo pipefail
+           #set -euo pipefail
 
-     # Ensure the file exists so sed -i won't abort the whole script
-     if [ ! -f "${file}" ]; then
-        : > "${file}"
-     fi
+           # Ensure the file exists so sed -i won't abort the whole script
+           if [ ! -f "${file}" ]; then
+              : > "${file}"
+           fi
 
-	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" ${file}
+      	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" ${file}
 
-     ${if isEnabled then ''
-      tcpPorts=${toBashArray tcpPorts}
-      tcpRanges=${toBashArray tcpRanges}
-      udpPorts=${toBashArray udpPorts}
-      udpRanges=${toBashArray udpRanges}
+           ${
+             if isEnabled then
+               ''
+                 tcpPorts=${toBashArray tcpPorts}
+                 tcpRanges=${toBashArray tcpRanges}
+                 udpPorts=${toBashArray udpPorts}
+                 udpRanges=${toBashArray udpRanges}
 
-      for tcpRange in "''${tcpRanges[@]}"; do
-        printf '%s\n' "pass in proto tcp from any to any port ''${tcpRange} # managed by nix-darwin ce493b17c" >> "${file}"
-      done
+                 for tcpRange in "''${tcpRanges[@]}"; do
+                   printf '%s\n' "pass in proto tcp from any to any port ''${tcpRange} # managed by nix-darwin ce493b17c" >> "${file}"
+                 done
 
-      for tcpPort in "''${tcpPorts[@]}"; do
-        printf '%s\n' "pass in proto tcp from any to any port ''${tcpPort} # managed by nix-darwin ce493b17c" >> "${file}"
-      done
+                 for tcpPort in "''${tcpPorts[@]}"; do
+                   printf '%s\n' "pass in proto tcp from any to any port ''${tcpPort} # managed by nix-darwin ce493b17c" >> "${file}"
+                 done
 
-      for udpRange in "''${udpRanges[@]}"; do
-        printf '%s\n' "pass in proto udp from any to any port ''${udpRange} # managed by nix-darwin ce493b17c" >> "${file}"
-      done
+                 for udpRange in "''${udpRanges[@]}"; do
+                   printf '%s\n' "pass in proto udp from any to any port ''${udpRange} # managed by nix-darwin ce493b17c" >> "${file}"
+                 done
 
-      for udpPort in "''${udpPorts[@]}"; do
-        printf '%s\n' "pass in proto udp from any to any port ''${udpPort} # managed by nix-darwin ce493b17c" >> "${file}"
-      done
-    '' else '' : ''}
+                 for udpPort in "''${udpPorts[@]}"; do
+                   printf '%s\n' "pass in proto udp from any to any port ''${udpPort} # managed by nix-darwin ce493b17c" >> "${file}"
+                 done
+               ''
+             else
+               '': ''
+           }
 
-    ${lib.optionalString cfg.reloadAfter ''
-    # reload pf rules after mutation (enable if necessary)
-    /sbin/pfctl -f ${file} || /usr/sbin/pfctl -f ${file} || true
-    ''}
-  '';
+          ${lib.optionalString cfg.reloadAfter ''
+            # reload pf rules after mutation (enable if necessary)
+            /sbin/pfctl -f ${file} || /usr/sbin/pfctl -f ${file} || true
+          ''}
+    '';
 in
 
 {
@@ -67,13 +84,13 @@ in
         '';
       };
 
-    targetFile = mkOption {
-        type = types.path;         # could be types.path; str is flexible for tests
+      targetFile = mkOption {
+        type = types.path; # could be types.path; str is flexible for tests
         default = "/Users/Nebj/test/darwin-networking/pf.conf"; # good default for nix-darwin
         description = "pf.conf file to mutate.";
       };
 
-    reloadAfter = mkOption {
+      reloadAfter = mkOption {
         type = types.bool;
         default = false;
         description = "Reload pf rules after editing targetFile.";
@@ -81,7 +98,7 @@ in
 
       allowedTCPPorts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [];
+        default = [ ];
         description = ''
           A list of allowed TCP ports.
         '';
@@ -89,7 +106,7 @@ in
 
       allowedTCPPortsRanges = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [];
+        default = [ ];
         description = ''
           A list of allowed TCP port ranges (e.g., "8000-8100").
         '';
@@ -97,7 +114,7 @@ in
 
       allowedUDPPorts = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [];
+        default = [ ];
         description = ''
           A list of allowed UDP ports.
         '';
@@ -105,7 +122,7 @@ in
 
       allowedUDPPortsRanges = lib.mkOption {
         type = lib.types.listOf lib.types.str;
-        default = [];
+        default = [ ];
         description = ''
           A list of allowed UDP port ranges (e.g., "5000-5100").
         '';
@@ -114,15 +131,15 @@ in
   };
 
   config = {
-  system.activationScripts.networking.text = ''
-    echo >&2 "setting up firewall..."
-    ${openDarwinPorts { 
-      isEnabled = cfg.enable;  # This handles enable/disable logic internally
-      tcpPorts = cfg.allowedTCPPorts;
-      tcpRanges = cfg.allowedTCPPortsRanges;
-      udpPorts = cfg.allowedUDPPorts;
-      udpRanges = cfg.allowedUDPPortsRanges;
-    }}
-  '';
-};
+    system.activationScripts.networking.text = ''
+      echo >&2 "setting up firewall..."
+      ${openDarwinPorts {
+        isEnabled = cfg.enable; # This handles enable/disable logic internally
+        tcpPorts = cfg.allowedTCPPorts;
+        tcpRanges = cfg.allowedTCPPortsRanges;
+        udpPorts = cfg.allowedUDPPorts;
+        udpRanges = cfg.allowedUDPPortsRanges;
+      }}
+    '';
+  };
 }
