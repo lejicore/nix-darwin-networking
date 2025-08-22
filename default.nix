@@ -6,11 +6,10 @@ let
   cfg = config.darwin-networking.firewall;
 
   # thread target file from options; default /etc/pf.conf
-  targetFile = cfg.targetFile;
 
   openDarwinPorts = { isEnabled, tcpPorts, tcpRanges, udpPorts, udpRanges }:
     let
-      file = targetFile;
+      file = cfg.targetFile;
       #file = "${toString ./.}/pf.conf";   # anchor to repo dir (no CWD surprises)
       sed = "${pkgs.gnused}/bin/sed";
       toBashArray = xs:
