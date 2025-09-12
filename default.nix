@@ -35,7 +35,7 @@ let
               : > "${file}"
            fi
 
-      	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" ${file}
+      	   ${sed} -i "/# managed by nix-darwin ce493b17c[[:space:]]*$/d" "${file}"
 
            ${
              if isEnabled then
@@ -67,7 +67,7 @@ let
 
           ${lib.optionalString cfg.reloadAfter ''
             # reload pf rules after mutation (enable if necessary)
-            /sbin/pfctl -f ${file} || /usr/sbin/pfctl -f ${file} || true
+            /sbin/pfctl -f "${file}" || /usr/sbin/pfctl -f "${file}" || true
           ''}
     '';
 in
