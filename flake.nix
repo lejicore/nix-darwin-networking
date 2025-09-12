@@ -227,6 +227,7 @@
                 anchor_dst="/etc/pf.anchors/$name"
                 anchor_src='${anchorStoreFile system}'
                 pfconf="/etc/pf.conf"
+                PFCTL="/sbin/pfctl -q"
 
                 # Ensure anchors dir exists, then install file atomically
                 install -d -m 0755 /etc/pf.anchors
@@ -237,14 +238,16 @@
                   line1="anchor \"$name\""
                   line2="load anchor \"$name\" from \"/etc/pf.anchors/$name\""
                   [ -f "$pfconf" ] || echo "# pf.conf created by darwin-networking test harness" > "$pfconf"
-                  grep -Fqx "$line1" "$pfconf" || echo "$line1" >> "$pfconf"
-                  grep -Fqx "$line2" "$pfconf" || echo "$line2" >> "$pfconf"
+                  added=0
+                  grep -Fqx "$line1" "$pfconf" || { echo "$line1" >> "$pfconf"; added=1; }
+                  grep -Fqx "$line2" "$pfconf" || { echo "$line2" >> "$pfconf"; added=1; }
+                  # Only reload main ruleset if we actually modified pf.conf
+                  if [ "$added" -eq 1 ]; then $PFCTL -f "$pfconf" >/dev/null 2>&1 || true; fi
                 fi
 
                 # Reload global config, enable PF if needed, load the anchor
-                /sbin/pfctl -f "$pfconf" >/dev/null 2>&1 || true
-                /sbin/pfctl -s info | grep -q "Status: Enabled" || /sbin/pfctl -e
-                /sbin/pfctl -a "$name" -f "$anchor_dst"
+                $PFCTL -s info | grep -q "Status: Enabled" || $PFCTL -e >/dev/null 2>&1 || true
+                $PFCTL -a "$name" -f "$anchor_dst" >/dev/null 2>&1 || true
 
                 echo "[pf] anchor '$name' written and loaded from $anchor_dst."
               ''
@@ -255,34 +258,44 @@
             type = "app";
             program = toString (
               pkgs.writeShellScript "clean-ports1" ''
-                set -euo pipefail
-                # Self-elevate so you can run "nix run .#newClean" without sudo
-                if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
+                		set -euo pipefail
+                		# Self-elevate so you can run "nix run .#newClean" without sudo
+                		if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
-                name='${newAnchorName system}'
-                pfconf="/etc/pf.conf"
-                anchor_dst="/etc/pf.anchors/$name"
+                		name='${newAnchorName system}'
+                		pfconf="/etc/pf.conf"
+                		anchor_dst="/etc/pf.anchors/$name"
+                		PFCTL="/sbin/pfctl -q"
 
-                # Flush the anchor rules (ignore if missing)
-                /sbin/pfctl -a "$name" -F rules >/dev/null 2>&1 || true
+                		# Flush the anchor rules (ignore if missing)
+                		$PFCTL -a "$name" -F rules >/dev/null 2>&1 || true
 
-                # Remove anchor file
-                rm -f "$anchor_dst"
+                		# Remove anchor file
+                		rm -f "$anchor_dst"
 
-                # Optionally strip lines from pf.conf and reload
-                if ${if newManagePfConf system then "true" else "false"}; then
-                  if [ -f "$pfconf" ]; then
-                    tmp="$(mktemp)"
-                    awk -v n="$name" '
-                      $0 == "anchor \"" n "\"" { next }
-                      $0 == "load anchor \"" n "\" from \"/etc/pf.anchors/" n "\"" { next }
-                      { print }
-                    ' "$pfconf" > "$tmp" && mv "$tmp" "$pfconf"
-                  fi
-                  /sbin/pfctl -f "$pfconf" >/dev/null 2>&1 || true
-                fi
+                		# Optionally strip lines from pf.conf and reload
+                		if ${if newManagePfConf system then "true" else "false"}; then
+                		    line1="anchor \"$name\""
+                		    line2="load anchor \"$name\" from \"/etc/pf.anchors/$name\""
+                		    removed=0
+                		    if [ -f "$pfconf" ]; then
+                			# Detect if either line is present so we only reload when needed
+                			grep -Fqx "$line1" "$pfconf" && removed=1 || true
+                			grep -Fqx "$line2" "$pfconf" && removed=1 || true
+                			if [ -f "$pfconf" ]; then
+                			    tmp="$(mktemp)"
+                			    awk -v n="$name" '
+                				$0 == "anchor \"" n "\"" { next }
+                				$0 == "load anchor \"" n "\" from \"/etc/pf.anchors/" n "\"" { next }
+                				{ print }
+                			    ' "$pfconf" > "$tmp" && mv "$tmp" "$pfconf"
+                			fi
+                		    fi
+                		    # Only reload if we actually removed something; silence the warning
+                		    if [ "$removed" -eq 1 ]; then $PFCTL -f "$pfconf" >/dev/null 2>&1 || true; fi
+                		fi
 
-                echo "[pf] anchor '$name' cleaned (file removed, rules flushed)."
+                		echo "[pf] anchor '$name' cleaned (file removed, rules flushed)."
               ''
             );
           };
