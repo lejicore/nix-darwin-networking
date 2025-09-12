@@ -147,6 +147,33 @@
             inherit enableNew;
           }).config;
 
+      # -------- values we need to self-materialize the anchor for nix run --------
+      newAnchorName =
+        system:
+        lib.attrByPath [ "darwin-networking" "newFirewall" "anchorName" ] "nix-firewall"
+          (mkEval system {
+            enableOld = false;
+            enableNew = true;
+          }).config;
+
+      newAnchorText =
+        system:
+        let
+          name = newAnchorName system;
+        in
+        lib.attrByPath [ "environment" "etc" "pf.anchors/${name}" "text" ] ""
+          (mkEval system {
+            enableOld = false;
+            enableNew = true;
+          }).config;
+
+      newManagePfConf =
+        system:
+        lib.attrByPath [ "darwin-networking" "newFirewall" "managePfConf" ] false
+          (mkEval system {
+            enableOld = false;
+            enableNew = true;
+          }).config;
     in
     {
       # -------------------- PACKAGES --------------------
@@ -183,11 +210,66 @@
           };
           newApply = {
             type = "app";
-            program = toString (pkgs.writeShellScript "apply-ports1" (scriptTextNew system true));
+            program = toString (
+              pkgs.writeShellScript "apply-ports1" ''
+                                              set -euo pipefail
+                                              if [ "$EUID" -ne 0 ]; then
+                                                echo "Please run as root (e.g., sudo nix run .#newApply)" >&2
+                                                exit 1
+                                              fi
+                                              name='${newAnchorName system}'
+                                              mkdir -p /etc/pf.anchors
+                                              # write anchor file exactly as the module would produce it
+                                              cat > "/etc/pf.anchors/$name" <<'EOF'
+                                	      ${newAnchorText system}
+EOF
+
+                                              if ${if newManagePfConf system then "true" else "false"}; then
+                                                pfconf="/etc/pf.conf"
+                                                line1="anchor \"$name\""
+                                                line2="load anchor \"$name\" from \"/etc/pf.anchors/$name\""
+                                                [ -f "$pfconf" ] || echo "# pf.conf created by darwin-networking test harness" > "$pfconf"
+                                                grep -Fqx "$line1" "$pfconf" || echo "$line1" >> "$pfconf"
+                                                grep -Fqx "$line2" "$pfconf" || echo "$line2" >> "$pfconf"
+                                              fi
+
+                                              # reload and enable PF, then load the anchor
+                                              /sbin/pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
+                                              /sbin/pfctl -s info | grep -q "Status: Enabled" || /sbin/pfctl -e
+                                              /sbin/pfctl -a "$name" -f "/etc/pf.anchors/$name"
+                                              echo "[pf] anchor '$name' written and loaded."
+              ''
+            );
           };
           newClean = {
             type = "app";
-            program = toString (pkgs.writeShellScript "clean-ports1" (scriptTextNew system false));
+            program = toString (
+              pkgs.writeShellScript "clean-ports1" ''
+                set -euo pipefail
+                if [ "$EUID" -ne 0 ]; then
+                  echo "Please run as root (e.g., sudo nix run .#newClean)" >&2
+                  exit 1
+                fi
+                name='${newAnchorName system}'
+                # flush anchor rules, ignore if absent
+                /sbin/pfctl -a "$name" -F rules >/dev/null 2>&1 || true
+                # remove anchor file
+                rm -f "/etc/pf.anchors/$name"
+                if ${if newManagePfConf system then "true" else "false"}; then
+                  pfconf="/etc/pf.conf"
+                  if [ -f "$pfconf" ]; then
+                    tmp="$(mktemp)"
+                    awk -v n="$name" '
+                      $0 == "anchor \"" n "\"" { next }
+                      $0 == "load anchor \"" n "\" from \"/etc/pf.anchors/" n "\"" { next }
+                      { print }
+                    ' "$pfconf" > "$tmp" && mv "$tmp" "$pfconf"
+                  fi
+                  /sbin/pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
+                fi
+                echo "[pf] anchor '$name' cleaned."
+              ''
+            );
           };
           default = self.apps.${system}.apply;
         }
