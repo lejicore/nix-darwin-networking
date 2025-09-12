@@ -220,10 +220,8 @@
             program = toString (
               pkgs.writeShellScript "apply-ports1" ''
                 set -euo pipefail
-                if [ "$EUID" -ne 0 ]; then
-                  echo "Please run as root (e.g., sudo nix run .#newApply)" >&2
-                  exit 1
-                fi
+                # Self-elevate so you can run "nix run .#newApply" without sudo
+                if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
                 name='${newAnchorName system}'
                 anchor_dst="/etc/pf.anchors/$name"
@@ -258,10 +256,8 @@
             program = toString (
               pkgs.writeShellScript "clean-ports1" ''
                 set -euo pipefail
-                if [ "$EUID" -ne 0 ]; then
-                  echo "Please run as root (e.g., sudo nix run .#newClean)" >&2
-                  exit 1
-                fi
+                # Self-elevate so you can run "nix run .#newClean" without sudo
+                if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
                 name='${newAnchorName system}'
                 pfconf="/etc/pf.conf"
