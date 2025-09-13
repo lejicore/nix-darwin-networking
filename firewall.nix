@@ -120,23 +120,21 @@ in
       '';
     })
 
-    # 3) Properly recharge PF after deposit/update
+    # 3) Properly reload PF after deposit/update (nix-darwin only supports `.text`)
     {
-      # We want a real switch (not dry)
-      system.activationScripts.postActivation = {
-        supportsDryActivation = false;
-        text = ''
-          set -euo pipefail
-          # (ré)charge la configuration globale
+      system.activationScripts.postActivation.text = ''
+        set -euo pipefail
+        # Reload the main ruleset only if we manage /etc/pf.conf
+        ${optionalString cfg.managePfConf ''
           /sbin/pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
-          # (ré)active PF si besoin
-          /sbin/pfctl -s info | grep -q "Status: Enabled" || /sbin/pfctl -e
-          # recharge l’anchor ciblé (utile si pf.conf est stable mais l’anchor a changé)
-          /sbin/pfctl -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" || true
-
-          echo "[pf] anchor '${cfg.anchorName}' loaded."
-        '';
-      };
+        ''}
+        # Enable PF if disabled
+        /sbin/pfctl -s info | grep -q "Status: Enabled" || /sbin/pfctl -e >/dev/null 2>&1 || true
+        # (Re)load our anchor (safe even if already referenced in pf.conf)
+        /sbin/pfctl -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
+        echo "[pf] anchor '${cfg.anchorName}' loaded."
+      '';
     }
+
   ]);
 }
