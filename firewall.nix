@@ -131,7 +131,7 @@ in
         # Enable PF if disabled
         $PFCTL -s info | grep -q "Status: Enabled" || $PFCTL -e >/dev/null 2>&1 || true
         # (Re)load our anchor (safe even if already referenced in pf.conf)
-        #PFTCL -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
+        $PFCTL -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
         echo "[pf] anchor '${cfg.anchorName}' loaded."
       '';
     }
