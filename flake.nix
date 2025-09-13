@@ -373,9 +373,13 @@
       # Run with: nix flake check
       checks = lib.genAttrs systems (system: {
         # Evaluate new module and materialize its anchor text
-        eval-newFirewall = anchorStoreFile system;
+        eval-newFirewall = (anchorStoreFile system).overrideAttrs (_: {
+          meta = { description = "Check: newFirewall anchor text materializes"; };
+        });
         # Evaluate legacy module by building its activation script
-        eval-oldFirewall = self.packages.${system}.ports-script;
+        eval-oldFirewall = self.packages.${system}.ports-script.overrideAttrs (_: {
+          meta = { description = "Check: legacy activation script builds"; };
+        });
       });
 
       # nix-darwin consumers can import either or both
