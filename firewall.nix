@@ -123,14 +123,15 @@ in
     {
       system.activationScripts.postActivation.text = ''
         set -euo pipefail
+        PFCTL="/sbin/pfctl -q"
         # Reload the main ruleset only if we manage /etc/pf.conf
         ${optionalString cfg.managePfConf ''
-          /sbin/pfctl -f /etc/pf.conf >/dev/null 2>&1 || true
+          $PFCTL -f /etc/pf.conf >/dev/null 2>&1 || true
         ''}
         # Enable PF if disabled
-        /sbin/pfctl -s info | grep -q "Status: Enabled" || /sbin/pfctl -e >/dev/null 2>&1 || true
+        $PFCTL -s info | grep -q "Status: Enabled" || $PFCTL -e >/dev/null 2>&1 || true
         # (Re)load our anchor (safe even if already referenced in pf.conf)
-        /sbin/pfctl -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
+        #PFTCL -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
         echo "[pf] anchor '${cfg.anchorName}' loaded."
       '';
     }
