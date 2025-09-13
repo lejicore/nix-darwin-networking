@@ -350,6 +350,15 @@
       defaultPackage = lib.genAttrs systems (system: self.packages.${system}.default);
       defaultApp = lib.genAttrs systems (system: self.apps.${system}.default);
 
+      # ---------------------- CHECKS --------------------
+      # Run with: nix flake check
+      checks = lib.genAttrs systems (system: {
+        # Evaluate new module and materialize its anchor text
+        eval-newFirewall = anchorStoreFile system;
+        # Evaluate legacy module by building its activation script
+        eval-oldFirewall = self.packages.${system}.ports-script;
+      });
+
       # nix-darwin consumers can import either or both
       darwinModules = {
         oldFirewall = oldModule;
