@@ -104,7 +104,6 @@ in
     (mkIf cfg.managePfConf {
       system.activationScripts.preActivation.text = ''
         set -euo pipefail
-        name="${cfg.anchorName}"
         pfconf="/etc/pf.conf"
         line1="anchor \"${cfg.anchorName}\""
         line2="load anchor \"${cfg.anchorName}\" from \"/etc/pf.anchors/${cfg.anchorName}\""
