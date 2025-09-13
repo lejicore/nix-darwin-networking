@@ -85,6 +85,16 @@ in
       '';
     };
 
+    # Heavy hammer, off by default: also drop ALL PF states on disable.
+    flushStatesOnDisable = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        If true, disabling this module also runs `pfctl -F states`, which flushes
+        the global PF state table (disruptive: will drop SSH/VPN/etc.).
+      '';
+    };
+
     allowedTCPPorts = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -145,6 +155,10 @@ in
         anchor="/etc/pf.anchors/$name"
         # 1) Flush rules in our anchor (ignore if it doesn't exist)
         $PFCTL -a "$name" -F rules >/dev/null 2>&1 || true
+        # 2) Optionally flush ALL PF states (global, disruptive)
+        ${optionalString cfg.flushStatesOnDisable ''
+          $PFCTL -F states >/dev/null 2>&1 || true
+        ''}
         # 3) Remove anchor file if present
         rm -f "$anchor"
         # 4) Prune lines from /etc/pf.conf if present, and reload only if changed
@@ -168,7 +182,7 @@ in
         if [ "$removed" -eq 1 ]; then
           $PFCTL -f "$pfconf" >/dev/null 2>&1 || true
         fi
-        echo "[pf] anchor '$name' disabled (rules flushed, file removed)."
+        echo "[pf] anchor '$name' disabled (rules flushed${optionalString cfg.flushStatesOnDisable ", states flushed"}, file removed)."
       '';
     })
   ];
