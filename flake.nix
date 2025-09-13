@@ -210,10 +210,16 @@
           apply = {
             type = "app";
             program = toString (pkgs.writeShellScript "apply-ports" (scriptTextOld system true));
+            meta = {
+              description = "Apply legacy pf.conf port rules (non-anchor)";
+            };
           };
           clean = {
             type = "app";
             program = toString (pkgs.writeShellScript "clean-ports" (scriptTextOld system false));
+            meta = {
+              description = "Clean legacy pf.conf port rules (non-anchor)";
+            };
           };
           newApply = {
             type = "app";
@@ -252,6 +258,9 @@
                 echo "[pf] anchor '$name' written and loaded from $anchor_dst."
               ''
             );
+            meta = {
+              description = "Install and load PF anchor from Nix store";
+            };
           };
           newClean = {
             type = "app";
@@ -296,6 +305,9 @@
                 echo "[pf] anchor '$name' cleaned (file removed, rules flushed)."
               ''
             );
+            meta = {
+              description = "Flush anchor rules and remove PF anchor file";
+            };
           };
           # Hard cleaner: ALSO flushes the global PF state table (disruptive).
           newCleanHard = {
@@ -340,15 +352,14 @@
                 echo "[pf] anchor '$name' HARD cleaned (rules+states flushed, file removed)."
               ''
             );
+            meta = {
+              description = "Hard clean: also flush global PF state table (disruptive)";
+            };
           };
 
           default = self.apps.${system}.apply;
         }
       );
-
-      # ------------------ DEFAULTS ----------------------
-      defaultPackage = lib.genAttrs systems (system: self.packages.${system}.default);
-      defaultApp = lib.genAttrs systems (system: self.apps.${system}.default);
 
       # ---------------------- CHECKS --------------------
       # Run with: nix flake check
