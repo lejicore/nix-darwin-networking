@@ -75,6 +75,15 @@ in
         Leave false if you manage /etc/pf.conf yourself.
       '';
     };
+    # When the module is disabled, do we actively clean up what we added?
+    purgeOnDisable = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        When set, disabling this module removes the anchor file, prunes the two
+        anchor lines from /etc/pf.conf (if present), and reloads as needed.
+      '';
+    };
 
     allowedTCPPorts = mkOption {
       type = types.listOf types.str;
@@ -94,47 +103,69 @@ in
     };
   };
 
-  config = mkIf cfg.enable (mkMerge [
+  # Single config attribute merging enable & disable paths
+  config = mkMerge [
+    # ---------- Enable path ----------
+    (mkIf cfg.enable (mkMerge [
+      {
+        environment.etc."pf.anchors/${cfg.anchorName}".text = anchorText;
+      }
+      (mkIf cfg.managePfConf {
+        system.activationScripts.preActivation.text = ''
+          set -euo pipefail
+          pfconf="/etc/pf.conf"
+          line1="anchor \"${cfg.anchorName}\""
+          line2="load anchor \"${cfg.anchorName}\" from \"/etc/pf.anchors/${cfg.anchorName}\""
+          [ -f "$pfconf" ] || echo "# pf.conf created by nix-darwin" > "$pfconf"
+          grep -Fqx "$line1" "$pfconf" || echo "$line1" >> "$pfconf"
+          grep -Fqx "$line2" "$pfconf" || echo "$line2" >> "$pfconf"
+        '';
+      })
+      {
+        system.activationScripts.postActivation.text = ''
+          set -euo pipefail
+          PFCTL="/sbin/pfctl -q"
+          ${optionalString cfg.managePfConf ''
+            $PFCTL -f /etc/pf.conf >/dev/null 2>&1 || true
+          ''}
+          $PFCTL -s info | grep -q "Status: Enabled" || $PFCTL -e >/dev/null 2>&1 || true
+          $PFCTL -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
+          echo "[pf] anchor '${cfg.anchorName}' loaded."
+        '';
+      }
+    ]))
 
-    {
-      environment.etc."pf.anchors/${cfg.anchorName}".text = anchorText;
-    }
-
-    # 2) Optionally, insert the two anchor lines into /etc/pf.conf (idempotent)
-    (mkIf cfg.managePfConf {
-      system.activationScripts.preActivation.text = ''
-        set -euo pipefail
-        pfconf="/etc/pf.conf"
-        line1="anchor \"${cfg.anchorName}\""
-        line2="load anchor \"${cfg.anchorName}\" from \"/etc/pf.anchors/${cfg.anchorName}\""
-
-        # Crée pf.conf si absent
-        if [ ! -f "$pfconf" ]; then
-          echo "# pf.conf created by nix-darwin" > "$pfconf"
-        fi
-
-        # Ajouts idempotents
-        grep -Fqx "$line1" "$pfconf" || echo "$line1" >> "$pfconf"
-        grep -Fqx "$line2" "$pfconf" || echo "$line2" >> "$pfconf"
-      '';
-    })
-
-    # 3) Properly reload PF after deposit/update (nix-darwin only supports `.text`)
-    {
+    # ---------- Disable path ----------
+    (mkIf (!cfg.enable && cfg.purgeOnDisable) {
       system.activationScripts.postActivation.text = ''
         set -euo pipefail
         PFCTL="/sbin/pfctl -q"
-        # Reload the main ruleset only if we manage /etc/pf.conf
-        ${optionalString cfg.managePfConf ''
-          $PFCTL -f /etc/pf.conf >/dev/null 2>&1 || true
-        ''}
-        # Enable PF if disabled
-        $PFCTL -s info | grep -q "Status: Enabled" || $PFCTL -e >/dev/null 2>&1 || true
-        # (Re)load our anchor (safe even if already referenced in pf.conf)
-        $PFCTL -a "${cfg.anchorName}" -f "/etc/pf.anchors/${cfg.anchorName}" >/dev/null 2>&1 || true
-        echo "[pf] anchor '${cfg.anchorName}' loaded."
+        name="${cfg.anchorName}"
+        pfconf="/etc/pf.conf"
+        anchor="/etc/pf.anchors/$name"
+        # 1) Flush rules in our anchor (ignore if it doesn't exist)
+        $PFCTL -a "$name" -F rules >/dev/null 2>&1 || true
+        # 3) Remove anchor file if present
+        rm -f "$anchor"
+        # 4) Prune lines from /etc/pf.conf if present, and reload only if changed
+        removed=0
+        if [ -f "$pfconf" ]; then
+          line1='anchor "'"$name"'"'
+          line2='load anchor "'"$name"'" from "/etc/pf.anchors/'"$name"'"'
+          grep -Fqx "$line1" "$pfconf" && removed=1 || true
+          grep -Fqx "$line2" "$pfconf" && removed=1 || true
+          tmp="$(mktemp)"
+          awk -v n="$name" '
+            $0 == "anchor \"" n "\"" { next }
+            $0 == "load anchor \"" n "\" from \"/etc/pf.anchors/" n "\"" { next }
+            { print }
+          ' "$pfconf" > "$tmp" && mv "$tmp" "$pfconf"
+        fi
+        if [ "$removed" -eq 1 ]; then
+          $PFCTL -f "$pfconf" >/dev/null 2>&1 || true
+        fi
+        echo "[pf] anchor '$name' disabled (rules flushed, file removed)."
       '';
-    }
-
-  ]);
+    })
+  ];
 }
