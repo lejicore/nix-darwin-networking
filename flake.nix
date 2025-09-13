@@ -190,11 +190,19 @@
           pkgs = import nixpkgs { inherit system; };
         in
         {
-          ports-script = pkgs.writeText "ports-activation.sh" (scriptTextOld system true);
-          ports-clean = pkgs.writeText "ports-clean.sh" (scriptTextOld system false);
+          ports-script = (pkgs.writeText "ports-activation.sh" (scriptTextOld system true)).overrideAttrs (_: {
+            meta = { description = "Legacy activation script to manage pf.conf rules"; };
+          });
+          ports-clean = (pkgs.writeText "ports-clean.sh" (scriptTextOld system false)).overrideAttrs (_: {
+            meta = { description = "Legacy cleanup script to remove pf.conf rules"; };
+          });
 
-          ports-script1 = pkgs.writeText "ports-activation1.sh" (scriptTextNew system true);
-          ports-clean2 = pkgs.writeText "ports-clean1.sh" (scriptTextNew system false);
+          ports-script1 = (pkgs.writeText "ports-activation1.sh" (scriptTextNew system true)).overrideAttrs (_: {
+            meta = { description = "New module activation script (anchor-based)"; };
+          });
+          ports-clean2 = (pkgs.writeText "ports-clean1.sh" (scriptTextNew system false)).overrideAttrs (_: {
+            meta = { description = "New module cleanup script (anchor-based)"; };
+          });
 
           default = self.packages.${system}.ports-script;
         }
