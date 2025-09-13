@@ -150,10 +150,14 @@ in
         # 4) Prune lines from /etc/pf.conf if present, and reload only if changed
         removed=0
         if [ -f "$pfconf" ]; then
-          line1='anchor "'"$name"'"'
-          line2='load anchor "'"$name"'" from "/etc/pf.anchors/'"$name"'"'
-          grep -Fqx "$line1" "$pfconf" && removed=1 || true
-          grep -Fqx "$line2" "$pfconf" && removed=1 || true
+          line1="anchor \"$name\""
+          line2="load anchor \"$name\" from \"/etc/pf.anchors/$name\""
+          if grep -Fqx "$line1" "$pfconf"; then
+            removed=1
+          fi
+          if grep -Fqx "$line2" "$pfconf"; then
+            removed=1
+          fi
           tmp="$(mktemp)"
           awk -v n="$name" '
             $0 == "anchor \"" n "\"" { next }
