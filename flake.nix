@@ -253,7 +253,6 @@
               ''
             );
           };
-
           newClean = {
             type = "app";
             program = toString (
@@ -296,6 +295,50 @@
                 		fi
 
                 		echo "[pf] anchor '$name' cleaned (file removed, rules flushed)."
+              ''
+            );
+          };
+          # Hard cleaner: ALSO flushes the global PF state table (disruptive).
+          newCleanHard = {
+            type = "app";
+            program = toString (
+              pkgs.writeShellScript "clean-ports1-hard" ''
+                set -euo pipefail
+                # Self-elevate so you can run "nix run .#newCleanHard" without sudo
+                if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
+
+                name='${newAnchorName system}'
+                pfconf="/etc/pf.conf"
+                anchor_dst="/etc/pf.anchors/$name"
+                PFCTL="/sbin/pfctl -q"
+
+                # Flush the anchor rules (ignore if missing)
+                $PFCTL -a "$name" -F rules >/dev/null 2>&1 || true
+                # HARD CUTOVER: flush ALL states (global, will drop SSH/VPN/etc.)
+                $PFCTL -F states >/dev/null 2>&1 || true
+
+                # Remove anchor file
+                rm -f "$anchor_dst"
+
+                # Optionally strip lines from pf.conf and reload
+                if ${if newManagePfConf system then "true" else "false"}; then
+                  line1="anchor \"$name\""
+                  line2="load anchor \"$name\" from \"/etc/pf.anchors/$name\""
+                  removed=0
+                  if [ -f "$pfconf" ]; then
+                    grep -Fqx "$line1" "$pfconf" && removed=1 || true
+                    grep -Fqx "$line2" "$pfconf" && removed=1 || true
+                    tmp="$(mktemp)"
+                    awk -v n="$name" '
+                      $0 == "anchor \"" n "\"" { next }
+                      $0 == "load anchor \"" n "\" from \"/etc/pf.anchors/" n "\"" { next }
+                      { print }
+                    ' "$pfconf" > "$tmp" && mv "$tmp" "$pfconf"
+                  fi
+                  if [ "$removed" -eq 1 ]; then $PFCTL -f "$pfconf" >/dev/null 2>&1 || true; fi
+                fi
+
+                echo "[pf] anchor '$name' HARD cleaned (rules+states flushed, file removed)."
               ''
             );
           };
