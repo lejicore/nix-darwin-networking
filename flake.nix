@@ -12,9 +12,8 @@
         "aarch64-darwin"
         "x86_64-darwin"
       ];
-      # expose modules
-      oldModule = import ./default.nix;
-      newModule = import ./firewall.nix;
+      firewallModule = import ./firewall.nix;
+      legacyFirewallModule = import ./default.nix;
 
       # Stub activationScripts so we don't need nix-darwin
       stubActivation =
@@ -56,11 +55,10 @@
 
         };
 
-      mkEval =
+      mkLegacyEval =
         system:
         {
-          enableOld ? true,
-          enableNew ? false,
+          enable ? true,
         }:
         let
           pkgs = import nixpkgs { inherit system; };
@@ -68,11 +66,10 @@
         lib.evalModules {
           modules = [
             stubActivation
-            oldModule
-            newModule
+            legacyFirewallModule
             {
               darwin-networking.firewall = {
-                enable = enableOld;
+                inherit enable;
                 #targetFile = "./pf.conf";
                 reloadAfter = false;
                 allowedTCPPorts = [
@@ -90,9 +87,25 @@
                 allowedUDPPortsRanges = [ "5000:5000" ];
               };
             }
+          ];
+          specialArgs = { inherit pkgs lib; };
+        };
+
+      mkFirewallEval =
+        system:
+        {
+          enable ? true,
+        }:
+        let
+          pkgs = import nixpkgs { inherit system; };
+        in
+        lib.evalModules {
+          modules = [
+            stubActivation
+            firewallModule
             {
-              darwin-networking.newFirewall = {
-                enable = enableNew;
+              darwin-networking.firewall = {
+                inherit enable;
                 managePfConf = true;
                 anchorName = "nix-firewall";
 
@@ -111,14 +124,13 @@
                 allowedUDPPortsRanges = [ "5000:5000" ];
               };
             }
-
           ];
           specialArgs = { inherit pkgs lib; };
         };
 
       # Safely read activation script texts (default = "")
       scriptTextOld =
-        system: enableOld:
+        system: enable:
         lib.attrByPath
           [
             "system"
@@ -127,13 +139,10 @@
             "text"
           ]
           ""
-          (mkEval system {
-            inherit enableOld;
-            enableNew = false;
-          }).config;
+          (mkLegacyEval system { inherit enable; }).config;
 
       scriptTextNew =
-        system: enableNew:
+        system: enable:
         lib.attrByPath
           [
             "system"
@@ -142,19 +151,13 @@
             "text"
           ]
           ""
-          (mkEval system {
-            enableOld = false;
-            inherit enableNew;
-          }).config;
+          (mkFirewallEval system { inherit enable; }).config;
 
       # -------- values we need to self-materialize the anchor for nix run --------
       newAnchorName =
         system:
-        lib.attrByPath [ "darwin-networking" "newFirewall" "anchorName" ] "nix-firewall"
-          (mkEval system {
-            enableOld = false;
-            enableNew = true;
-          }).config;
+        lib.attrByPath [ "darwin-networking" "firewall" "anchorName" ] "nix-firewall"
+          (mkFirewallEval system { enable = true; }).config;
 
       newAnchorText =
         system:
@@ -162,18 +165,12 @@
           name = newAnchorName system;
         in
         lib.attrByPath [ "environment" "etc" "pf.anchors/${name}" "text" ] ""
-          (mkEval system {
-            enableOld = false;
-            enableNew = true;
-          }).config;
+          (mkFirewallEval system { enable = true; }).config;
 
       newManagePfConf =
         system:
-        lib.attrByPath [ "darwin-networking" "newFirewall" "managePfConf" ] false
-          (mkEval system {
-            enableOld = false;
-            enableNew = true;
-          }).config;
+        lib.attrByPath [ "darwin-networking" "firewall" "managePfConf" ] false
+          (mkFirewallEval system { enable = true; }).config;
 
       # store file with the exact anchor content for this system
       anchorStoreFile =
@@ -197,12 +194,14 @@
             meta = { description = "Legacy cleanup script to remove pf.conf rules"; };
           });
 
-          ports-script1 = (pkgs.writeText "ports-activation1.sh" (scriptTextNew system true)).overrideAttrs (_: {
-            meta = { description = "New module activation script (anchor-based)"; };
+          firewall-script = (pkgs.writeText "ports-activation1.sh" (scriptTextNew system true)).overrideAttrs (_: {
+            meta = { description = "Primary firewall activation script (anchor-based)"; };
           });
-          ports-clean2 = (pkgs.writeText "ports-clean1.sh" (scriptTextNew system false)).overrideAttrs (_: {
-            meta = { description = "New module cleanup script (anchor-based)"; };
+          firewall-clean = (pkgs.writeText "ports-clean1.sh" (scriptTextNew system false)).overrideAttrs (_: {
+            meta = { description = "Primary firewall cleanup script (anchor-based)"; };
           });
+          ports-script1 = self.packages.${system}.firewall-script;
+          ports-clean2 = self.packages.${system}.firewall-clean;
 
           default = self.packages.${system}.ports-script;
         }
@@ -229,12 +228,12 @@
               description = "Clean legacy pf.conf port rules (non-anchor)";
             };
           };
-          newApply = {
+          firewallApply = {
             type = "app";
             program = toString (
               pkgs.writeShellScript "apply-ports1" ''
                 set -euo pipefail
-                # Self-elevate so you can run "nix run .#newApply" without sudo
+                # Self-elevate so you can run "nix run .#firewallApply" without sudo
                 if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
                 name='${newAnchorName system}'
@@ -270,12 +269,12 @@
               description = "Install and load PF anchor from Nix store";
             };
           };
-          newClean = {
+          firewallClean = {
             type = "app";
             program = toString (
               pkgs.writeShellScript "clean-ports1" ''
                 set -euo pipefail
-                # Self-elevate so you can run "nix run .#newClean" without sudo
+                # Self-elevate so you can run "nix run .#firewallClean" without sudo
                 if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
                 name='${newAnchorName system}'
@@ -318,12 +317,12 @@
             };
           };
           # Hard cleaner: ALSO flushes the global PF state table (disruptive).
-          newCleanHard = {
+          firewallCleanHard = {
             type = "app";
             program = toString (
               pkgs.writeShellScript "clean-ports1-hard" ''
                 set -euo pipefail
-                # Self-elevate so you can run "nix run .#newCleanHard" without sudo
+                # Self-elevate so you can run "nix run .#firewallCleanHard" without sudo
                 if [ "$EUID" -ne 0 ]; then exec sudo -H -- "$0" "$@"; fi
 
                 name='${newAnchorName system}'
@@ -364,6 +363,9 @@
               description = "Hard clean: also flush global PF state table (disruptive)";
             };
           };
+          newApply = self.apps.${system}.firewallApply;
+          newClean = self.apps.${system}.firewallClean;
+          newCleanHard = self.apps.${system}.firewallCleanHard;
 
           default = self.apps.${system}.apply;
         }
@@ -372,9 +374,9 @@
       # ---------------------- CHECKS --------------------
       # Run with: nix flake check
       checks = lib.genAttrs systems (system: {
-        # Evaluate new module and materialize its anchor text
-        eval-newFirewall = (anchorStoreFile system).overrideAttrs (_: {
-          meta = { description = "Check: newFirewall anchor text materializes"; };
+        # Evaluate the primary firewall module and materialize its anchor text.
+        eval-firewall = (anchorStoreFile system).overrideAttrs (_: {
+          meta = { description = "Check: firewall anchor text materializes"; };
         });
         # Evaluate legacy module by building its activation script
         eval-oldFirewall = self.packages.${system}.ports-script.overrideAttrs (_: {
@@ -382,12 +384,13 @@
         });
       });
 
-      # nix-darwin consumers can import either or both
+      # nix-darwin consumers should import darwinModules.firewall.
       darwinModules = {
-        oldFirewall = oldModule;
-        newFirewall = newModule;
-        # keep "default" if you want backward-compat
-        default = oldModule;
+        firewall = firewallModule;
+        legacyFirewall = legacyFirewallModule;
+        newFirewall = firewallModule;
+        oldFirewall = legacyFirewallModule;
+        default = firewallModule;
       };
     };
 }
