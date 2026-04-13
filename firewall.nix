@@ -5,7 +5,7 @@
 }:
 
 let
-  cfg = config.darwin-networking.newFirewall;
+  cfg = config.darwin-networking.firewall;
   inherit (lib)
     mkIf
     mkMerge
@@ -52,7 +52,7 @@ let
   '';
 in
 {
-  options.darwin-networking.newFirewall = {
+  options.darwin-networking.firewall = {
     enable = mkOption {
       type = types.bool;
       default = false;
