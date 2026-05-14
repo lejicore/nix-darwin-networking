@@ -8,6 +8,7 @@
     { self, nixpkgs }:
     let
       lib = nixpkgs.lib;
+      license = lib.licenses.mit;
       systems = [
         "aarch64-darwin"
         "x86_64-darwin"
@@ -188,17 +189,29 @@
         in
         {
           ports-script = (pkgs.writeText "ports-activation.sh" (scriptTextOld system true)).overrideAttrs (_: {
-            meta = { description = "Legacy activation script to manage pf.conf rules"; };
+            meta = {
+              description = "Legacy activation script to manage pf.conf rules";
+              inherit license;
+            };
           });
           ports-clean = (pkgs.writeText "ports-clean.sh" (scriptTextOld system false)).overrideAttrs (_: {
-            meta = { description = "Legacy cleanup script to remove pf.conf rules"; };
+            meta = {
+              description = "Legacy cleanup script to remove pf.conf rules";
+              inherit license;
+            };
           });
 
           firewall-script = (pkgs.writeText "ports-activation1.sh" (scriptTextNew system true)).overrideAttrs (_: {
-            meta = { description = "Primary firewall activation script (anchor-based)"; };
+            meta = {
+              description = "Primary firewall activation script (anchor-based)";
+              inherit license;
+            };
           });
           firewall-clean = (pkgs.writeText "ports-clean1.sh" (scriptTextNew system false)).overrideAttrs (_: {
-            meta = { description = "Primary firewall cleanup script (anchor-based)"; };
+            meta = {
+              description = "Primary firewall cleanup script (anchor-based)";
+              inherit license;
+            };
           });
           ports-script1 = self.packages.${system}.firewall-script;
           ports-clean2 = self.packages.${system}.firewall-clean;
@@ -376,11 +389,17 @@
       checks = lib.genAttrs systems (system: {
         # Evaluate the primary firewall module and materialize its anchor text.
         eval-firewall = (anchorStoreFile system).overrideAttrs (_: {
-          meta = { description = "Check: firewall anchor text materializes"; };
+          meta = {
+            description = "Check: firewall anchor text materializes";
+            inherit license;
+          };
         });
         # Evaluate legacy module by building its activation script
         eval-oldFirewall = self.packages.${system}.ports-script.overrideAttrs (_: {
-          meta = { description = "Check: legacy activation script builds"; };
+          meta = {
+            description = "Check: legacy activation script builds";
+            inherit license;
+          };
         });
       });
 
